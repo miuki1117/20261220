@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>簷下炭火食堂｜線上訂位（Supabase 教學版）</title>
+<meta name="description" content="餐廳訂位網站單頁原型：菜單與低消、桌型說明、訂位選擇器、訂位表單、訂位規則與確認。資料皆為示意，未串接正式訂位系統。">
+<style>
+  /* =========================================================
+     設計變數：暖紙色底 + 炭黑 + 朱紅，呼應「炭火料理」
+     ========================================================= */
+  :root {
+    --bg: #f6f1e9;
+    --surface: #fffdf9;
+    --surface-2: #efe7db;
+    --ink: #1f1b16;
+    --muted: #6d645a;
+    --line: #e3d9cc;
+    --char: #231f1b;            /* 炭黑：首頁背景 */
+    --char-ink: #f6efe4;
+    --accent: #b5432a;          /* 朱紅：主要按鈕、選取狀態 */
+    --accent-ink: #ffffff;
+    --accent-soft: #f6e0d7;
+    --ember: #e08a3c;           /* 炭火橘：點綴 */
+    --ok: #2f7a4f;   --ok-soft: #dcefe3;
+    --warn: #a3620a; --warn-soft: #f9ead0;
+    --off: #b9b1a6;  --off-soft: #ebe6df;   /* 額滿、不可點 */
+    --notice-bg: #fff6df; --notice-line: #e6c672;
+    --radius: 14px;
+    --radius-sm: 10px;
+    --shadow: 0 1px 2px rgba(35,31,27,.06), 0 8px 24px rgba(35,31,27,.07);
+    --max: 1120px;
+    --sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    --serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #171411; --surface: #201c18; --surface-2: #2a2520;
+      --ink: #f1e9de; --muted: #b3a798; --line: #3a332c;
+      --char: #0f0d0b; --char-ink: #f6efe4;
+      --accent: #e06a4c; --accent-ink: #1a0f0b; --accent-soft: #3d2219;
+      --ok: #7fcf9d; --ok-soft: #1d3326;
+      --warn: #f0b860; --warn-soft: #3a2e17;
+      --off: #6f675e; --off-soft: #2b2622;
+      --notice-bg: #2d2716; --notice-line: #6b5a22;
+    }
+  }
+
+  /* ========== 基礎 ========== */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { margin: 0; font-family: var(--sans); color: var(--ink); background: var(--bg); line-height: 1.7; font-size: 16px; -webkit-text-size-adjust: 100%; }
+  h1, h2, h3 { font-family: var(--serif); line-height: 1.3; margin: 0 0 .5em; letter-spacing: .02em; }
+  h2 { font-size: clamp(1.5rem, 4vw, 2rem); }
+  h3 { font-size: 1.1rem; }
+  p { margin: 0 0 1em; }
+  a { color: var(--accent); }
+  .container { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 16px; }
+  section { padding: 56px 0; }
+  .eyebrow { display: block; color: var(--accent); font-weight: 700; font-size: .82rem; letter-spacing: .12em; margin-bottom: .3em; }
+  .lead { color: var(--muted); max-width: 62ch; margin-bottom: 24px; }
+  .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :focus-visible { outline: 3px solid var(--ember); outline-offset: 2px; border-radius: 6px; }
+  .price { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+  /* ========== 原型標示（固定在最上方） ========== */
+  .proto-bar {
+    background: var(--warn-soft); color: var(--ink);
+    border-bottom: 1px solid var(--notice-line); font-size: .85rem; padding: 6px 0; text-align: center;
+  }
+  .proto-bar strong { color: var(--warn); }
+  .proto-tag { display: inline-block; font-size: .75rem; font-weight: 700; color: var(--warn); background: var(--warn-soft); border: 1px solid var(--notice-line); border-radius: 999px; padding: 1px 10px; vertical-align: middle; }
+
+  /* ========== 頁首導覽 ========== */
+  .site-header { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .site-header .container { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 56px; }
+  .brand { font-family: var(--serif); font-weight: 700; font-size: 1.1rem; color: var(--ink); text-decoration: none; white-space: nowrap; }
+  .brand small { font-family: var(--sans); font-weight: 400; color: var(--muted); font-size: .8rem; margin-left: 6px; }
+  .nav { display: flex; gap: 2px; }
+  .nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 999px; font-size: .92rem; white-space: nowrap; }
+  .nav a:hover { background: var(--surface-2); color: var(--ink); }
+  @media (max-width: 860px) { .nav { display: none; } }
+
+  /* ========== 按鈕 ========== */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 22px; border-radius: 999px; border: 2px solid transparent; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; transition: transform .12s, filter .12s; }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .btn-primary:hover { filter: brightness(1.07); }
+  .btn-ghost { background: transparent; color: inherit; border-color: currentColor; }
+  .btn-small { min-height: 38px; padding: 0 16px; font-size: .9rem; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+  /* ========== 1. 首頁 ========== */
+  .hero {
+    color: var(--char-ink); padding: 72px 0 64px;
+    background:
+      radial-gradient(600px 260px at 85% 110%, rgba(224,138,60,.35), transparent 70%),
+      radial-gradient(420px 200px at 10% -10%, rgba(181,67,42,.30), transparent 70%),
+      var(--char);
+  }
+  .hero-grid { display: grid; gap: 32px; align-items: end; }
+  .hero .eyebrow { color: var(--ember); }
+  .hero h1 { font-size: clamp(2.2rem, 8vw, 3.6rem); margin-bottom: .2em; }
+  .hero .cuisine { font-size: 1.05rem; opacity: .85; margin-bottom: 18px; }
+  .hero .claim { font-family: var(--serif); font-size: clamp(1.2rem, 3.6vw, 1.6rem); margin-bottom: 24px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .hero .btn-ghost { color: var(--char-ink); }
+  .hero-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .hero-facts div { border: 1px solid rgba(246,239,228,.18); border-radius: var(--radius-sm); padding: 12px; background: rgba(255,255,255,.04); }
+  .hero-facts strong { display: block; font-size: 1.05rem; color: #ffd9b0; }
+  .hero-facts span { font-size: .8rem; opacity: .8; }
+
+  /* ========== 2. 菜單與低消 ========== */
+  .menu-grid { display: grid; gap: 14px; }
+  .dish { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: flex; justify-content: space-between; gap: 12px; }
+  .dish h3 { margin-bottom: 2px; }
+  .dish p { margin: 0; color: var(--muted); font-size: .92rem; }
+  .dish .price { white-space: nowrap; }
+  .badge { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-left: 6px; vertical-align: 2px; }
+  .sets { display: grid; gap: 14px; margin-top: 28px; }
+  .set-card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); border-top: 4px solid var(--ember); }
+  .set-card ul { margin: 8px 0 0; padding-left: 1.2em; color: var(--muted); font-size: .92rem; }
+  .spend-box { margin-top: 28px; background: var(--surface-2); border-radius: var(--radius); padding: 18px 20px; }
+  .spend-box dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
+  .spend-box dt { font-weight: 700; }
+  .spend-box dd { margin: 0; color: var(--muted); }
+
+  /* ========== 3. 桌型說明 ========== */
+  .table-grid { display: grid; gap: 14px; }
+  .table-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .table-card .icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 1.4rem; background: var(--accent-soft); margin-bottom: 10px; }
+  .table-meta { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 4px; font-size: .92rem; }
+  .table-meta li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line); padding-bottom: 4px; }
+  .table-meta span:first-child { color: var(--muted); }
+  .yes { color: var(--ok); font-weight: 700; }
+  .no { color: var(--muted); }
+
+  /* ========== 4–5. 訂位（三步驟） ========== */
+  .booking-shell { background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); padding: 20px; }
+  .steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0; margin: 0 0 20px; counter-reset: st; }
+  .steps li { counter-increment: st; font-size: .85rem; color: var(--muted); border-top: 4px solid var(--line); padding-top: 6px; }
+  .steps li::before { content: counter(st) ". "; font-weight: 700; }
+  .steps li.done { border-color: var(--ok); color: var(--ink); }
+  .steps li.active { border-color: var(--accent); color: var(--ink); font-weight: 700; }
+  .step-panel[hidden] { display: none; }
+  .group { margin-bottom: 22px; }
+  .group > .label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; margin-bottom: 8px; }
+  .group > .label small { font-weight: 400; color: var(--muted); }
+
+  /* 日期：橫向捲動 */
+  .date-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+  .chip-date { scroll-snap-align: start; flex: 0 0 auto; width: 64px; padding: 8px 4px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; text-align: center; line-height: 1.3; }
+  .chip-date small { display: block; font-size: .75rem; color: var(--muted); }
+  .chip-date strong { font-size: 1.1rem; }
+  .chip-date[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .chip-date[aria-pressed="true"] small { color: inherit; }
+  .chip-date[disabled] { background: var(--off-soft); color: var(--off); cursor: not-allowed; border-style: dashed; }
+
+  /* 人數 */
+  .size-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .chip { min-height: 44px; min-width: 52px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 700; }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .stepper button { width: 44px; height: 44px; border: 0; background: var(--surface-2); color: var(--ink); font-size: 1.2rem; cursor: pointer; }
+  .stepper button[disabled] { opacity: .35; cursor: not-allowed; }
+  .stepper output { min-width: 64px; text-align: center; font-weight: 700; }
+
+  /* 時段 */
+  .meal-title { font-size: .85rem; color: var(--muted); margin: 6px 0; }
+  .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .slot { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--radius-sm); padding: 8px 4px; font: inherit; cursor: pointer; text-align: center; line-height: 1.3; }
+  .slot strong { display: block; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  .slot small { font-size: .76rem; color: var(--ok); }
+  .slot.low small { color: var(--warn); font-weight: 700; }
+  .slot[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-soft); }
+  /* 額滿：灰色、不可點 */
+  .slot[disabled] { background: var(--off-soft); color: var(--off); border-color: var(--off-soft); cursor: not-allowed; }
+  .slot[disabled] small { color: var(--off); }
+  .slot[disabled] strong { text-decoration: line-through; }
+
+  /* 桌型選項 */
+  .table-options { display: grid; gap: 8px; }
+  .t-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; width: 100%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--radius-sm); padding: 12px 14px; font: inherit; cursor: pointer; }
+  .t-option .t-note { display: block; font-size: .82rem; color: var(--muted); }
+  .t-option .t-left { font-size: .82rem; font-weight: 700; color: var(--ok); white-space: nowrap; }
+  .t-option[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-soft); }
+  .t-option[disabled] { background: var(--off-soft); color: var(--off); cursor: not-allowed; }
+  .t-option[disabled] .t-note, .t-option[disabled] .t-left { color: var(--off); }
+  .hint-box { font-size: .88rem; color: var(--muted); background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px 12px; }
+  .hint-box.warn { background: var(--warn-soft); color: var(--ink); }
+
+  /* 表單 */
+  .field { margin-bottom: 14px; }
+  .field label, .field .flabel { display: block; font-weight: 700; margin-bottom: 6px; }
+  .req { color: var(--accent); }
+  .field input[type="text"], .field input[type="tel"], .field select, .field textarea {
+    width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; font-size: 16px; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  }
+  .field textarea { min-height: 80px; resize: vertical; }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .field.invalid input, .field.invalid select, .field.invalid textarea { border-color: var(--accent); }
+  .err { color: var(--accent); font-size: .85rem; margin-top: 4px; min-height: 0; }
+  .two-col { display: grid; gap: 0 14px; }
+  details.more { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 14px; margin-bottom: 14px; }
+  details.more summary { cursor: pointer; font-weight: 700; padding: 12px 0; }
+  details.more summary small { font-weight: 400; color: var(--muted); }
+  .check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin-bottom: 12px; }
+  .check-grid label { display: flex; align-items: center; gap: 8px; font-size: .92rem; min-height: 36px; }
+  .check-grid input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+  /* 送出前的摘要與規則 */
+  .summary { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 16px; background: var(--surface-2); padding: 14px 16px; border-radius: var(--radius-sm); }
+  .summary dt { color: var(--muted); }
+  .summary dd { margin: 0; font-weight: 700; }
+  .rule-recap { border: 2px solid var(--accent); border-radius: var(--radius-sm); padding: 12px 16px; margin-bottom: 14px; }
+  .rule-recap h3 { color: var(--accent); margin-bottom: 6px; }
+  .rule-recap ul { margin: 0; padding-left: 1.2em; }
+  .rule-recap li { margin-bottom: 4px; }
+  .agree { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; margin-bottom: 4px; }
+  .agree input { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--accent); flex-shrink: 0; }
+  .step-nav { display: flex; gap: 10px; justify-content: space-between; margin-top: 18px; }
+  .step-nav .btn-primary { flex: 1; }
+
+  /* 手機底部：目前選擇 + 下一步 */
+  .mobile-bar { display: none; }
+  @media (max-width: 767px) {
+    .mobile-bar.show { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; gap: 10px; align-items: center;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.08); }
+    .mobile-bar .mb-text { flex: 1; font-size: .85rem; line-height: 1.35; min-width: 0; }
+    .mobile-bar .mb-text strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mobile-bar .btn { min-height: 44px; padding: 0 18px; }
+    .booking-shell .step-nav .btn-primary.has-mobile-twin { display: none; }
+    body.has-mobile-bar { padding-bottom: 76px; }
+  }
+
+  /* ========== 6. 訂位規則 ========== */
+  .rules-grid { display: grid; gap: 14px; }
+  .rule { background: var(--surface); border-radius: var(--radius); padding: 18px; border-left: 4px solid var(--accent); }
+  .rule h3 { display: flex; align-items: center; gap: 8px; }
+  .rule p { margin: 0; color: var(--muted); }
+
+  /* ========== 7. 確認區 ========== */
+  .confirm-card { background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); padding: 22px; border: 2px dashed var(--line); }
+  .confirm-card.done { border: 2px solid var(--ok); }
+  .confirm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .status { font-weight: 800; padding: 4px 14px; border-radius: 999px; background: var(--off-soft); color: var(--muted); }
+  .status.ok { background: var(--ok-soft); color: var(--ok); }
+  .res-no { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: clamp(1.3rem, 5vw, 1.8rem); font-weight: 800; letter-spacing: .04em; }
+  .confirm-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 14px; }
+  .confirm-grid dt { color: var(--muted); }
+  .confirm-grid dd { margin: 0; font-weight: 700; }
+
+  /* ========== 資料模型（教學示範） ========== */
+  .model-grid { display: grid; gap: 12px; }
+  details.model { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 14px; }
+  details.model summary { cursor: pointer; padding: 12px 0; font-weight: 700; }
+  details.model summary code { font-size: 1rem; color: var(--accent); }
+  details.model summary small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+  details.model pre { margin: 0 0 14px; max-height: 300px; overflow: auto; background: var(--char); color: #f3e7d6; padding: 12px; border-radius: 8px; font-size: .78rem; white-space: pre-wrap; word-break: break-word; }
+
+  .api-banner { background: var(--accent-soft); border-bottom: 2px solid var(--accent); padding: 10px 0; font-size: .92rem; }
+  .api-banner .container { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .api-banner[hidden] { display: none; }
+  .res-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .res-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 14px; }
+  .res-item small { display: block; color: var(--muted); }
+  .res-item .st { font-size: .78rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); margin-left: 6px; }
+  .res-item .st.off { background: var(--off-soft); color: var(--muted); }
+  .res-item .msg { color: var(--accent); font-size: .85rem; }
+  .loading { color: var(--muted); font-size: .9rem; padding: 10px 0; }
+  footer { background: var(--char); color: var(--char-ink); padding: 32px 0; font-size: .9rem; }
+  footer p { margin: 0 0 6px; opacity: .85; }
+
+  /* ========== RWD：平板、桌機 ========== */
+  @media (min-width: 640px) {
+    .menu-grid { grid-template-columns: repeat(2, 1fr); }
+    .table-grid { grid-template-columns: repeat(2, 1fr); }
+    .rules-grid { grid-template-columns: repeat(2, 1fr); }
+    .two-col { grid-template-columns: 1fr 1fr; }
+    .check-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: 900px) {
+    section { padding: 80px 0; }
+    .hero { padding: 96px 0 80px; }
+    .hero-grid { grid-template-columns: 1.4fr 1fr; }
+    .sets { grid-template-columns: repeat(3, 1fr); }
+    .table-grid { grid-template-columns: repeat(4, 1fr); }
+    .booking-shell { padding: 28px 32px; }
+    .model-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- 原型標示：清楚告知沒有串接正式後台 -->
+<div class="proto-bar" role="note">
+  <strong>教學版</strong>｜已串接 Supabase 資料庫，名額由後端即時計算；餐廳為虛構，請勿輸入真實個資
+</div>
+<div class="api-banner" id="api-banner" role="alert" hidden>
+  <div class="container"><strong>⚠ 無法連線到訂位伺服器</strong>　<span id="api-banner-msg"></span>
+  <button type="button" class="btn btn-ghost btn-small" id="api-retry">重新連線</button></div>
+</div>
+
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="#top">簷下炭火食堂<small>台式炭火料理</small></a>
+    <nav class="nav" aria-label="主要導覽">
+      <a href="#menu">菜單與低消</a>
+      <a href="#tables">桌型</a>
+      <a href="#booking">訂位</a>
+      <a href="#rules">訂位規則</a>
+      <a href="#confirm">訂位確認</a>
+    </nav>
+    <a class="btn btn-primary btn-small" href="#booking">立即訂位</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ================= 1. 首頁 ================= -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container hero-grid">
+      <div>
+        <span class="eyebrow">SINCE 2019・大安區</span>
+        <h1 id="hero-title">簷下炭火食堂</h1>
+        <p class="cuisine">台式炭火料理・在地小農食材・適合朋友聚餐與家庭包廂</p>
+        <p class="claim">「一口炭香，吃得到季節。」</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#booking">立即訂位</a>
+          <a class="btn btn-ghost" href="#menu">看菜單與低消</a>
+        </div>
+      </div>
+      <div class="hero-facts" aria-label="營業資訊">
+        <div><strong>週二至週日</strong><span>週一公休</span></div>
+        <div><strong>11:30–14:30</strong><span>午餐</span></div>
+        <div><strong>17:30–21:30</strong><span>晚餐</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 2. 菜單與低消 ================= -->
+  <section id="menu" aria-labelledby="menu-title">
+    <div class="container">
+      <span class="eyebrow">MENU</span>
+      <h2 id="menu-title">菜單與低消</h2>
+      <p class="lead">每道菜都上炭爐現烤，份量適合 2–3 人分食。價格皆為新台幣，另加 10% 服務費。</p>
+
+      <h3>招牌菜</h3>
+      <div class="menu-grid">
+        <article class="dish"><div><h3>炭烤澎湖小卷<span class="badge">招牌</span></h3><p>整尾炭烤，刷自製蒜香醬油</p></div><span class="price">NT$380</span></article>
+        <article class="dish"><div><h3>古早味炭烤豬五花</h3><p>醬漬兩天，搭配醃梅與生菜</p></div><span class="price">NT$420</span></article>
+        <article class="dish"><div><h3>櫻花蝦炒飯<span class="badge">人氣</span></h3><p>東港櫻花蝦、炭火鍋氣</p></div><span class="price">NT$280</span></article>
+        <article class="dish"><div><h3>季節時蔬烤盤</h3><p>依當週小農到貨調整，素食可</p></div><span class="price">NT$220</span></article>
+      </div>
+
+      <div class="sets">
+        <article class="set-card"><h3>雙人分享套餐</h3><p class="price">NT$1,680／2 人</p><ul><li>小卷＋豬五花＋時蔬</li><li>櫻花蝦炒飯、例湯、甜點</li></ul></article>
+        <article class="set-card"><h3>四人歡聚套餐</h3><p class="price">NT$3,280／4 人</p><ul><li>四道炭烤主菜任選</li><li>兩份主食、例湯、甜點</li></ul></article>
+        <article class="set-card"><h3>主廚季節套餐</h3><p class="price">NT$980／人</p><ul><li>包廂限定，6 人以上</li><li>需於 3 天前預訂</li></ul></article>
+      </div>
+
+      <div class="spend-box" aria-label="低消與服務費">
+        <h3>低消與服務費</h3>
+        <dl>
+          <dt>一般座位</dt><dd>每位低消 NT$500（6 歲以下兒童不計）</dd>
+          <dt>包廂</dt><dd>整間低消 NT$8,000，不足以 NT$8,000 計</dd>
+          <dt>服務費</dt><dd>全品項另加 10%，含套餐與飲料</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 3. 桌型說明 ================= -->
+  <section id="tables" aria-labelledby="tables-title" style="background:var(--surface-2)">
+    <div class="container">
+      <span class="eyebrow">TABLES</span>
+      <h2 id="tables-title">桌型說明</h2>
+      <p class="lead">系統會依人數自動列出可訂桌型。二人桌與四人桌可以併桌，包廂與吧台不併桌。</p>
+      <div class="table-grid" id="table-grid"><!-- 由 TableType 資料產生 --></div>
+    </div>
+  </section>
+
+  <!-- ================= 4–5. 訂位選擇器 + 訂位表單（三步驟） ================= -->
+  <section id="booking" aria-labelledby="booking-title">
+    <div class="container">
+      <span class="eyebrow">RESERVATION</span>
+      <h2 id="booking-title">線上訂位 <span class="proto-tag">教學版</span></h2>
+      <p class="lead">三個步驟完成：選日期與人數 → 填聯絡資料 → 確認規則後送出。灰色時段代表已額滿，名額每 20 秒自動更新。</p>
+
+      <div class="booking-shell">
+        <ol class="steps" aria-label="訂位步驟">
+          <li data-step="1">選擇時段與桌型</li>
+          <li data-step="2">聯絡資料</li>
+          <li data-step="3">確認規則與送出</li>
+        </ol>
+
+        <form id="booking-form" novalidate>
+          <!-- 步驟 1：訂位選擇器 -->
+          <div class="step-panel" data-panel="1">
+            <div class="group">
+              <div class="label">日期 <small>可預訂未來 14 天，週一公休</small></div>
+              <div class="date-row" id="date-row" role="group" aria-label="選擇日期"></div>
+            </div>
+
+            <div class="group">
+              <div class="label">人數 <small>11 人以上請來電</small></div>
+              <div class="size-row">
+                <button type="button" class="chip" data-size="2" aria-pressed="false">2 人</button>
+                <button type="button" class="chip" data-size="4" aria-pressed="false">4 人</button>
+                <button type="button" class="chip" data-size="6" aria-pressed="false">6 人</button>
+                <span class="stepper" aria-label="調整人數">
+                  <button type="button" id="size-minus" aria-label="減少一人">−</button>
+                  <output id="size-out" aria-live="polite">2 人</output>
+                  <button type="button" id="size-plus" aria-label="增加一人">＋</button>
+                </span>
+              </div>
+            </div>
+
+            <div class="group">
+              <div class="label">時段 <small id="slot-hint">剩餘組數依目前人數計算</small></div>
+              <div id="slot-area" aria-live="polite"></div>
+            </div>
+
+            <div class="group">
+              <div class="label">可訂桌型 <small id="table-hint"></small></div>
+              <div class="table-options" id="table-options" aria-live="polite"></div>
+            </div>
+
+            <div class="step-nav">
+              <a class="btn btn-ghost btn-small" href="#tables">桌型說明</a>
+              <button type="button" class="btn btn-primary has-mobile-twin" data-next="2" id="next-1" disabled>下一步：填資料</button>
+            </div>
+          </div>
+
+          <!-- 步驟 2：訂位表單 -->
+          <div class="step-panel" data-panel="2" hidden>
+            <div class="hint-box" id="pick-recap" style="margin-bottom:16px"></div>
+            <div class="two-col">
+              <div class="field">
+                <label for="f-name">姓名 <span class="req">*</span></label>
+                <input id="f-name" name="name" type="text" autocomplete="name" maxlength="20" placeholder="例：林小姐">
+                <div class="err" data-err="name"></div>
+              </div>
+              <div class="field">
+                <label for="f-phone">手機 <span class="req">*</span></label>
+                <input id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" placeholder="例：0912345678">
+                <div class="err" data-err="phone"></div>
+              </div>
+              <div class="field">
+                <label for="f-size">人數 <span class="req">*</span></label>
+                <select id="f-size" name="partySize"></select>
+                <div class="err" data-err="partySize"></div>
+              </div>
+              <div class="field">
+                <label for="f-kids">兒童椅</label>
+                <select id="f-kids" name="childSeats">
+                  <option value="0">不需要</option>
+                  <option value="1">1 張</option>
+                  <option value="2">2 張</option>
+                  <option value="3">3 張</option>
+                </select>
+                <div class="err" data-err="childSeats"></div>
+              </div>
+            </div>
+
+            <!-- 特殊需求收合起來，手機上表單才不會太長 -->
+            <details class="more" id="special-box">
+              <summary>特殊需求 <small>（選填，例如慶生、過敏、輪椅）</small></summary>
+              <div class="check-grid" id="special-grid"></div>
+              <div class="field">
+                <label for="f-note">備註</label>
+                <textarea id="f-note" name="specialNote" maxlength="150" placeholder="例：一位對蝦子過敏；19:00 想代放蛋糕"></textarea>
+                <div class="err" data-err="specialNote"></div>
+              </div>
+            </details>
+
+            <div class="step-nav">
+              <button type="button" class="btn btn-ghost btn-small" data-back="1">上一步</button>
+              <button type="button" class="btn btn-primary has-mobile-twin" data-next="3">下一步：確認</button>
+            </div>
+          </div>
+
+          <!-- 步驟 3：送出前再次顯示重要規則 -->
+          <div class="step-panel" data-panel="3" hidden>
+            <dl class="summary" id="final-summary"></dl>
+
+            <div class="rule-recap" role="region" aria-labelledby="recap-title">
+              <h3 id="recap-title">送出前請確認</h3>
+              <ul id="rule-recap-list"></ul>
+            </div>
+
+            <label class="agree"><input type="checkbox" id="f-agree" name="agreeRules"> 我已閱讀並同意以上訂位規則</label>
+            <div class="err" data-err="agreeRules"></div>
+
+            <div class="step-nav">
+              <button type="button" class="btn btn-ghost btn-small" data-back="2">上一步</button>
+              <button type="submit" class="btn btn-primary has-mobile-twin" id="submit-btn">確認訂位</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 6. 訂位規則 ================= -->
+  <section id="rules" aria-labelledby="rules-title" style="background:var(--surface-2)">
+    <div class="container">
+      <span class="eyebrow">POLICY</span>
+      <h2 id="rules-title">訂位規則</h2>
+      <p class="lead">為了讓每一組客人都吃得到，請在訂位前留意以下規則。送出訂位前，系統也會再提醒一次。</p>
+      <div class="rules-grid">
+        <article class="rule"><h3>⏱ 座位保留 10 分鐘</h3><p>超過訂位時間 10 分鐘未到且未來電，座位將釋出給現場候位客人。</p></article>
+        <article class="rule"><h3>📅 取消期限</h3><p>一般座位請於用餐前一天 18:00 前取消；包廂請於 3 天前取消。</p></article>
+        <article class="rule"><h3>🚫 未到處理</h3><p>未取消且未到，累計 2 次將暫停線上訂位 90 天。</p></article>
+        <article class="rule"><h3>💰 低消規則</h3><p>一般座位每位低消 NT$500（6 歲以下不計）；包廂整間低消 NT$8,000；另加 10% 服務費。</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 7. 確認區 ================= -->
+  <section id="confirm" aria-labelledby="confirm-title">
+    <div class="container">
+      <span class="eyebrow">CONFIRMATION</span>
+      <h2 id="confirm-title">訂位確認</h2>
+      <div class="confirm-card" id="confirm-card" tabindex="-1" aria-live="polite">
+        <div class="confirm-head">
+          <span class="status">尚未訂位</span>
+        </div>
+        <p style="margin:0;color:var(--muted)">完成上方三個步驟後，訂位編號、日期、時段、人數與取消方式會顯示在這裡。</p>
+      </div>
+      <div class="my-res" id="my-res" hidden>
+        <h3 style="margin-top:24px">我的訂位 <small style="font-family:var(--sans);font-weight:400;color:var(--muted);font-size:.85rem">（記在這個瀏覽器，用來查詢與取消）</small></h3>
+        <ul class="res-list" id="res-list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 資料模型（教學示範） ================= -->
+  <section id="models" aria-labelledby="models-title" style="background:var(--surface-2)">
+    <div class="container">
+      <span class="eyebrow">DATA MODEL</span>
+      <h2 id="models-title">資料模型 <span class="proto-tag">教學示範</span></h2>
+      <p class="lead">五種資料現在都存在資料庫，由後端 API 提供。點開可以看到目前的實際內容；你在上方操作時，名額與 Reservation 會即時更新。</p>
+      <div class="model-grid">
+        <details class="model" open><summary><code>Reservation</code><small>目前草稿＋我的訂位（來自資料庫）</small></summary><pre id="m-reservation"></pre></details>
+        <details class="model"><summary><code>GET /api/availability</code><small>後端算出的名額</small></summary><pre id="m-avail"></pre></details>
+        <details class="model"><summary><code>CapacityRule</code><small>人數 → 可用桌型</small></summary><pre id="m-capacity"></pre></details>
+        <details class="model"><summary><code>TableType</code><small>桌型與數量</small></summary><pre id="m-table"></pre></details>
+        <details class="model"><summary><code>TimeSlot</code><small>可訂時段</small></summary><pre id="m-slot"></pre></details>
+        <details class="model"><summary><code>SpecialRequest</code><small>特殊需求選項</small></summary><pre id="m-special"></pre></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <p><strong>簷下炭火食堂</strong>｜台北市大安區示範路 88 號（虛構地址）｜02-2700-1234（示意電話）</p>
+    <p>本頁為教學版：已串接 Supabase 資料庫，但店名、菜單與示範訂位皆為虛構資料，請勿輸入真實個資。</p>
+  </div>
+</footer>
+
+<!-- 手機底部：顯示目前選擇，按鈕與每一步的「下一步」同步 -->
+<div class="mobile-bar" id="mobile-bar">
+  <div class="mb-text"><span id="mb-step">步驟 1／3</span><strong id="mb-summary">請選擇時段</strong></div>
+  <button type="button" class="btn btn-primary" id="mb-btn">下一步</button>
+</div>
+
+<script>
+/* =========================================================
+   Supabase 教學版：資料改由後端 API 提供
+   和原型版的差別：
+   1. TableType、TimeSlot、CapacityRule、SpecialRequest 從 GET /api/config 讀取
+   2. 名額改由後端計算（GET /api/availability），所有人看到的都一樣
+   3. 送出訂位改成 POST /api/reservations，後端在交易裡上鎖，不會超收
+   4. 「我的訂位」只在瀏覽器記下訂位編號與取消憑證，用來查詢與取消
+   ========================================================= */
+
+/* ---------- 資料模型（載入後由 API 填入） ---------- */
+let TableTypes = [];       // TableType
+let TimeSlots = [];        // TimeSlot
+let CapacityRules = [];    // CapacityRule
+let SpecialRequests = [];  // SpecialRequest
+let RULES = { holdMinutes: 10, maxGuests: 10, bookingWindowDays: 14 };
+let DATES = [];
+let MAX_ONLINE_GUESTS = 10;
+
+/* ---------- 工具 ---------- */
+const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+const pad = n => String(n).padStart(2, "0");
+const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dateLabel = iso => { const d = new Date(iso + "T00:00:00"); return `${d.getMonth() + 1}/${d.getDate()}（週${WEEK[d.getDay()]}）`; };
+const escapeHTML = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const slotById = id => TimeSlots.find(s => s.id === id);
+const addDaysISO = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return isoDate(d); };
+function addMinutes(hhmm, m) {
+  const [h, mm] = hhmm.split(":").map(Number);
+  const t = h * 60 + mm + m;
+  return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
+}
+const maskPhone = p => { const s = String(p).replace(/[\s-]/g, ""); return s.length >= 10 ? `${s.slice(0, 4)}-***-${s.slice(-3)}` : s; };
+
+/* ---------- 呼叫 API ---------- */
+class ApiError extends Error {
+  constructor(status, code, message, fields) { super(message); this.status = status; this.code = code; this.fields = fields; }
+}
+let lastAvailability = null;   // 給資料模型面板看
+
+async function api(method, path, { body, token } = {}) {
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  if (token) headers["X-Cancel-Token"] = token;
+  let res;
+  try {
+    res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  } catch (err) {
+    showApiBanner(location.protocol === "file:"
+      ? "請在專案資料夾執行 npm start，再開啟 http://localhost:3000（不要直接雙擊 index.html）。"
+      : "請確認網路連線，稍後按「重新連線」。");
+    throw new ApiError(0, "NETWORK", "無法連線到訂位伺服器");
+  }
+  let data = null;
+  try { data = await res.json(); } catch (err) { /* 沒有 JSON */ }
+  if (res.status >= 500) showApiBanner(data?.error?.message || `伺服器錯誤（${res.status}）`);
+  else hideApiBanner();
+  if (!res.ok) {
+    const e = data?.error || {};
+    throw new ApiError(res.status, e.code || `HTTP_${res.status}`, e.message || "發生錯誤", e.fields);
+  }
+  return data;
+}
+function showApiBanner(msg) {
+  document.getElementById("api-banner-msg").textContent = msg;
+  document.getElementById("api-banner").hidden = false;
+}
+function hideApiBanner() { document.getElementById("api-banner").hidden = true; }
+
+/* ---------- 畫面狀態 ---------- */
+const state = { step: 1, date: null, guests: 2, timeSlotId: null, optionKey: null, childSeats: 0 };
+let avail = null;          // 目前條件的名額（GET /api/availability 的回應）
+let availSeq = 0;          // 避免舊的回應蓋掉新的
+
+const availKey = () => `${state.date}|${state.guests}|${state.childSeats}`;
+const availReady = () => avail && avail.key === availKey();
+const slotInfo = id => (availReady() ? avail.slots.find(s => s.id === id) : null);
+
+/** 依目前條件向後端拿名額，拿到後重畫 */
+async function refreshAvailability() {
+  const seq = ++availSeq;
+  const key = availKey();
+  try {
+    const data = await api("GET", `/api/availability?date=${state.date}&guests=${state.guests}&childSeats=${state.childSeats}`);
+    if (seq !== availSeq) return;     // 期間條件又變了，丟掉這次的結果
+    avail = { ...data, key };
+    lastAvailability = data;
+  } catch (err) {
+    if (seq !== availSeq) return;
+    avail = null;
+  }
+  renderPicker();
+}
+
+/* ---------- 3. 桌型說明 ---------- */
+function renderTableCards() {
+  document.getElementById("table-grid").innerHTML = TableTypes.map(t => {
+    const cap = t.id === "bar" ? "1–2 人（每人一席）" : t.id === "room" ? "6–10 人" : `${t.id === "two" ? "1–2" : "3–4"} 人`;
+    return `
+      <article class="table-card">
+        <div class="icon" aria-hidden="true">${t.icon}</div>
+        <h3>${escapeHTML(t.name)}</h3>
+        <p style="margin:0;color:var(--muted);font-size:.92rem">${escapeHTML(t.note)}</p>
+        <ul class="table-meta">
+          <li><span>容納人數</span><span>${cap}</span></li>
+          <li><span>數量</span><span>${t.units} ${escapeHTML(t.unitName)}</span></li>
+          <li><span>可否併桌</span><span class="${t.mergeable ? "yes" : "no"}">${t.mergeable ? "可以" : "不可以"}</span></li>
+          <li><span>併桌說明</span><span>${escapeHTML(t.mergeNote)}</span></li>
+          <li><span>兒童椅</span><span class="${t.childSeat ? "yes" : "no"}">${t.childSeat ? "可放" : "不提供"}</span></li>
+        </ul>
+      </article>`;
+  }).join("");
+}
+
+/* ---------- 4. 訂位選擇器 ---------- */
+function renderDates() {
+  document.getElementById("date-row").innerHTML = DATES.map((d, i) => {
+    const day = new Date(d.date + "T00:00:00");
+    const top = i === 0 ? "今天" : i === 1 ? "明天" : `週${WEEK[d.weekday]}`;
+    return `<button type="button" class="chip-date" data-date="${d.date}" aria-pressed="${d.date === state.date}" ${d.closed ? "disabled" : ""}
+              aria-label="${dateLabel(d.date)}${d.closed ? "，公休" : ""}"><small>${d.closed ? "公休" : top}</small><strong>${day.getMonth() + 1}/${day.getDate()}</strong></button>`;
+  }).join("");
+}
+
+function renderSizes() {
+  document.querySelectorAll(".chip[data-size]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.size) === state.guests)));
+  document.getElementById("size-out").textContent = `${state.guests} 人`;
+  document.getElementById("size-minus").disabled = state.guests <= 1;
+  document.getElementById("size-plus").disabled = state.guests >= MAX_ONLINE_GUESTS;
+  document.getElementById("f-size").value = String(state.guests);
+}
+
+function renderSlots() {
+  const area = document.getElementById("slot-area");
+  if (!availReady()) { area.innerHTML = `<div class="loading">名額載入中…</div>`; return; }
+  area.innerHTML = ["午餐", "晚餐"].map(meal => {
+    const cells = avail.slots.filter(s => s.meal === meal).map(s => {
+      const full = s.past || s.totalGroups === 0;
+      const label = s.past ? "已過時段" : full ? (s.managementLeft === 0 ? "已達接待上限" : "已額滿") : `剩 ${s.totalGroups} 組`;
+      return `<button type="button" class="slot ${!full && s.totalGroups <= 2 ? "low" : ""}" data-slot="${s.id}"
+                aria-pressed="${s.id === state.timeSlotId}" ${full ? "disabled" : ""}
+                aria-label="${s.start}，${label}"><strong>${s.start}</strong><small>${label}</small></button>`;
+    }).join("");
+    return `<div class="meal-title">${meal}</div><div class="slot-grid">${cells}</div>`;
+  }).join("");
+}
+
+function renderTableOptions() {
+  const box = document.getElementById("table-options");
+  const hint = document.getElementById("table-hint");
+  const s = slotInfo(state.timeSlotId);
+  if (!state.timeSlotId || !s) {
+    box.innerHTML = `<div class="hint-box">先選一個時段，這裡會列出 ${state.guests} 人可以坐的桌型。</div>`;
+    hint.textContent = "";
+    return;
+  }
+  hint.textContent = `${state.guests} 人可選 ${s.options.length} 種｜此時段已接 ${s.activeGroups}／${s.maxGroups} 組`;
+  box.innerHTML = s.options.map(o => {
+    const off = o.groups === 0;
+    const left = o.blocked ? o.blocked : off ? "已額滿" : `剩 ${o.groups} 組`;
+    return `<button type="button" class="t-option" data-option="${o.key}" aria-pressed="${o.key === state.optionKey}" ${off ? "disabled" : ""}>
+              <span>${o.icon} <strong>${escapeHTML(o.label)}</strong><span class="t-note">${escapeHTML(o.note)}</span></span>
+              <span class="t-left">${left}</span></button>`;
+  }).join("");
+}
+
+/** 目前選擇是否仍有效（名額更新、換人數、換兒童椅後要重新檢查） */
+function revalidate(autoPick = true) {
+  if (!availReady()) return;
+  if (state.timeSlotId) {
+    const s = slotInfo(state.timeSlotId);
+    if (!s || s.past || s.totalGroups === 0) { state.timeSlotId = null; state.optionKey = null; }
+  }
+  if (state.optionKey) {
+    const o = slotInfo(state.timeSlotId)?.options.find(x => x.key === state.optionKey);
+    if (!o || o.groups === 0) state.optionKey = null;
+  }
+  if (autoPick && state.timeSlotId && !state.optionKey) {
+    const open = slotInfo(state.timeSlotId).options.filter(o => o.groups > 0);
+    if (open.length === 1) state.optionKey = open[0].key;
+  }
+}
+
+function currentOption() {
+  if (!state.timeSlotId || !state.optionKey) return null;
+  return slotInfo(state.timeSlotId)?.options.find(o => o.key === state.optionKey) || null;
+}
+
+function selectionText() {
+  const parts = [dateLabel(state.date), `${state.guests} 人`];
+  if (state.timeSlotId) parts.push(slotById(state.timeSlotId).start);
+  const o = currentOption();
+  if (o) parts.push(o.label);
+  return parts.join("・");
+}
+
+function renderPicker(autoPick = true) {
+  revalidate(autoPick);
+  renderDates();
+  renderSizes();
+  renderSlots();
+  renderTableOptions();
+  document.getElementById("next-1").disabled = !currentOption();
+  renderSteps();
+  renderModels();
+}
+
+/** 條件改變：先清掉舊名額顯示「載入中」，再向後端拿新的 */
+function changeCriteria() {
+  avail = null;
+  renderPicker();
+  refreshAvailability();
+}
+
+/* ---------- 步驟切換 ---------- */
+function renderSteps() {
+  document.querySelectorAll(".steps li").forEach(li => {
+    const n = Number(li.dataset.step);
+    li.classList.toggle("active", n === state.step);
+    li.classList.toggle("done", n < state.step);
+    li.setAttribute("aria-current", n === state.step ? "step" : "false");
+  });
+  document.querySelectorAll(".step-panel").forEach(p => { p.hidden = Number(p.dataset.panel) !== state.step; });
+  renderMobileBar();
+}
+
+function goStep(n) {
+  if (n >= 2 && !currentOption()) n = 1;
+  if (n === 3 && !validateContact()) return;
+  state.step = n;
+  if (n === 2) {
+    document.getElementById("pick-recap").innerHTML = `已選擇：<strong>${escapeHTML(selectionText())}</strong>　<a href="#booking" data-back-link>修改</a>`;
+    document.querySelector("[data-back-link]").addEventListener("click", e => { e.preventDefault(); goStep(1); });
+  }
+  if (n === 3) renderFinal();
+  renderSteps();
+  document.getElementById("booking").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ---------- 5. 訂位表單 ---------- */
+function setErr(name, msg) {
+  const el = document.querySelector(`[data-err="${name}"]`);
+  if (!el) return;
+  el.textContent = msg || "";
+  const field = el.closest(".field");
+  if (field) field.classList.toggle("invalid", !!msg);
+}
+const readSpecials = () => [...document.querySelectorAll('input[name="specialRequests"]:checked')].map(i => i.value);
+
+function validateContact() {
+  const name = document.getElementById("f-name").value.trim();
+  const phone = document.getElementById("f-phone").value.replace(/[\s-]/g, "");
+  const note = document.getElementById("f-note").value.trim();
+  let ok = true;
+  setErr("name", name ? "" : "請填寫姓名"); ok = ok && !!name;
+  const phoneOk = /^09\d{8}$/.test(phone);
+  setErr("phone", phoneOk ? "" : "請輸入 09 開頭的 10 碼手機號碼"); ok = ok && phoneOk;
+  const needNote = readSpecials().some(id => SpecialRequests.find(s => s.id === id)?.needsNote);
+  const noteOk = !needNote || note.length > 0;
+  setErr("specialNote", noteOk ? "" : "勾選「食物過敏」時，請在備註寫明過敏原");
+  if (!noteOk) document.getElementById("special-box").open = true;
+  ok = ok && noteOk;
+  if (!ok) document.querySelector('[data-panel="2"] .invalid input, [data-panel="2"] .invalid textarea')?.focus();
+  return ok;
+}
+
+function renderSpecials() {
+  document.getElementById("special-grid").innerHTML = SpecialRequests.map(s =>
+    `<label title="${escapeHTML(s.hint)}"><input type="checkbox" name="specialRequests" value="${s.id}"> ${escapeHTML(s.label)}</label>`
+  ).join("");
+}
+
+/** 送出前再次顯示的重要規則 */
+function ruleLines() {
+  const o = currentOption();
+  const isRoom = o && o.tableTypeId === "room";
+  const slot = slotById(state.timeSlotId);
+  const deadline = isRoom ? `${dateLabel(addDaysISO(state.date, -3))}前` : `${dateLabel(addDaysISO(state.date, -1))} 18:00 前`;
+  return [
+    `座位保留 ${RULES.holdMinutes} 分鐘：請於 <strong>${slot.start}</strong> 前抵達，${addMinutes(slot.start, RULES.holdMinutes)} 後未到將釋出座位。`,
+    `取消期限：請於 <strong>${deadline}</strong>取消，可在本頁「我的訂位」或來電取消。`,
+    `未到處理：未取消且未到，累計 2 次將暫停線上訂位 90 天。`,
+    isRoom
+      ? `低消：包廂整間低消 <strong>NT$8,000</strong>，另加 10% 服務費。`
+      : `低消：每位 NT$500（6 歲以下不計），本次約 <strong>NT$${(500 * state.guests).toLocaleString()}</strong> 起，另加 10% 服務費。`
+  ];
+}
+
+function renderFinal() {
+  const o = currentOption();
+  const specials = readSpecials().map(id => SpecialRequests.find(s => s.id === id).label);
+  const rows = [
+    ["日期", dateLabel(state.date)],
+    ["時段", `${slotById(state.timeSlotId).start}（用餐 90 分鐘）`],
+    ["人數", `${state.guests} 人${state.childSeats ? `，兒童椅 ${state.childSeats} 張` : ""}`],
+    ["桌型", o.label],
+    ["訂位人", `${document.getElementById("f-name").value.trim()}　${maskPhone(document.getElementById("f-phone").value)}`],
+    ["特殊需求", specials.length ? specials.join("、") : "無"]
+  ];
+  document.getElementById("final-summary").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHTML(v)}</dd>`).join("");
+  document.getElementById("rule-recap-list").innerHTML = ruleLines().map(l => `<li>${l}</li>`).join("");
+}
+
+/* ---------- 送出：POST /api/reservations ---------- */
+async function submitReservation(e) {
+  e.preventDefault();
+  if (state.step !== 3) return;
+  const agree = document.getElementById("f-agree").checked;
+  setErr("agreeRules", agree ? "" : "請先勾選同意訂位規則");
+  if (!agree) return;
+
+  const btn = document.getElementById("submit-btn");
+  btn.disabled = true; btn.textContent = "送出中…";
+  try {
+    const r = await api("POST", "/api/reservations", {
+      body: {
+        date: state.date,
+        timeSlotId: state.timeSlotId,
+        optionKey: state.optionKey,
+        partySize: state.guests,
+        childSeats: state.childSeats,
+        name: document.getElementById("f-name").value.trim(),
+        phone: document.getElementById("f-phone").value.replace(/[\s-]/g, ""),
+        specialRequests: readSpecials(),
+        specialNote: document.getElementById("f-note").value.trim(),
+        agreeRules: true
+      }
+    });
+    saveReceipt({ id: r.id, token: r.cancelToken, date: r.date, time: r.time, partySize: r.partySize, tableOption: r.tableOption, status: r.status });
+    showConfirmation(r);
+    document.getElementById("booking-form").reset();
+    state.step = 1; state.timeSlotId = null; state.optionKey = null; state.childSeats = 0;
+    renderMyReservations();
+    changeCriteria();
+  } catch (err) {
+    if (err.code === "SLOT_FULL") {
+      state.step = 1; state.timeSlotId = null; state.optionKey = null;
+      changeCriteria();
+      alertInline(err.message);
+    } else if (err.fields) {
+      Object.entries(err.fields).forEach(([k, v]) => setErr(k, v));
+      if (err.fields.name || err.fields.phone || err.fields.specialNote) goStep(2);
+      else if (err.fields.childSeats || err.fields.optionKey) { state.step = 1; changeCriteria(); alertInline(err.message); }
+    } else {
+      alertInline(err.message);
+    }
+  } finally {
+    btn.disabled = false; btn.textContent = "確認訂位";
+  }
+}
+
+function alertInline(msg) {
+  document.getElementById("inline-alert")?.remove();
+  document.getElementById("table-options").insertAdjacentHTML("beforebegin", `<div class="hint-box warn" role="alert" id="inline-alert">${escapeHTML(msg)}</div>`);
+  setTimeout(() => document.getElementById("inline-alert")?.remove(), 8000);
+}
+
+/* ---------- 7. 確認區 ---------- */
+function showConfirmation(r) {
+  const card = document.getElementById("confirm-card");
+  card.classList.add("done");
+  const specials = r.specialRequests.map(id => SpecialRequests.find(s => s.id === id)?.label || id);
+  card.innerHTML = `
+    <div class="confirm-head">
+      <span class="status ok">✓ 已確認</span>
+      <span class="proto-tag">已寫入資料庫</span>
+    </div>
+    <p style="margin:0 0 4px;color:var(--muted)">訂位編號</p>
+    <p class="res-no">${escapeHTML(r.id)}</p>
+    <dl class="confirm-grid">
+      <dt>日期</dt><dd>${dateLabel(r.date)}</dd>
+      <dt>時段</dt><dd>${r.time}（座位保留至 ${r.holdUntil}）</dd>
+      <dt>人數</dt><dd>${r.partySize} 人${r.childSeats ? `，兒童椅 ${r.childSeats} 張` : ""}</dd>
+      <dt>桌型</dt><dd>${escapeHTML(r.tableOption)}</dd>
+      <dt>訂位人</dt><dd>${escapeHTML(r.name)}　${escapeHTML(r.phone)}</dd>
+      <dt>特殊需求</dt><dd>${specials.length ? escapeHTML(specials.join("、")) : "無"}${r.specialNote ? `（${escapeHTML(r.specialNote)}）` : ""}</dd>
+    </dl>
+    <div class="hint-box">
+      <strong>取消方式：</strong>請於 <strong>${escapeHTML(r.cancelDeadline)}</strong>在下方「我的訂位」按取消，
+      或來電 02-2700-1234 告知訂位編號 <strong>${escapeHTML(r.id)}</strong>。教學版不會發送簡訊。
+    </div>`;
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+  card.focus({ preventScroll: true });
+}
+
+/* ---------- 我的訂位：瀏覽器只記「收據」（編號＋取消憑證） ---------- */
+const RECEIPT_KEY = "restaurantDemo.receipts";
+function loadReceipts() {
+  try { const v = JSON.parse(localStorage.getItem(RECEIPT_KEY) || "[]"); return Array.isArray(v) ? v : []; }
+  catch (err) { return []; }
+}
+function saveReceipts(list) { try { localStorage.setItem(RECEIPT_KEY, JSON.stringify(list)); } catch (err) { /* 無痕模式等 */ } }
+function saveReceipt(r) { saveReceipts([r, ...loadReceipts().filter(x => x.id !== r.id)]); }
+
+const STATUS_TEXT = { confirmed: "已確認", seated: "已入座", completed: "已完成", cancelled: "已取消", no_show: "未到" };
+
+function renderMyReservations() {
+  const list = loadReceipts().filter(r => r.date >= addDaysISO(isoDate(new Date()), -1));
+  const box = document.getElementById("my-res");
+  box.hidden = list.length === 0;
+  document.getElementById("res-list").innerHTML = list.map(r => `
+    <li class="res-item" data-id="${escapeHTML(r.id)}">
+      <div>
+        <strong>${escapeHTML(r.id)}</strong><span class="st ${r.status === "confirmed" ? "" : "off"}">${STATUS_TEXT[r.status] || r.status}</span>
+        <small>${dateLabel(r.date)} ${r.time}・${r.partySize} 人・${escapeHTML(r.tableOption)}</small>
+        <span class="msg"></span>
+      </div>
+      ${r.status === "confirmed" ? `<button type="button" class="btn btn-ghost btn-small" data-cancel="${escapeHTML(r.id)}">取消</button>` : ""}
+    </li>`).join("");
+  renderModels();
+}
+
+/** 向後端確認每筆收據的最新狀態（例如餐廳人員在後台改成已到店、未到） */
+async function syncReceipts() {
+  const list = loadReceipts();
+  for (const r of list) {
+    try {
+      const fresh = await api("GET", `/api/reservations/${encodeURIComponent(r.id)}`, { token: r.token });
+      r.status = fresh.status;
+    } catch (err) {
+      if (err.status === 404) r.status = "gone";
+    }
+  }
+  saveReceipts(list.filter(r => r.status !== "gone"));
+  renderMyReservations();
+}
+
+async function cancelReservation(id) {
+  const r = loadReceipts().find(x => x.id === id);
+  if (!r) return;
+  const li = document.querySelector(`.res-item[data-id="${CSS.escape(id)}"]`);
+  try {
+    const res = await api("DELETE", `/api/reservations/${encodeURIComponent(id)}`, { token: r.token });
+    r.status = res.status;
+    saveReceipts(loadReceipts().map(x => (x.id === id ? r : x)));
+    renderMyReservations();
+    changeCriteria();   // 名額已釋出，重新拿一次
+  } catch (err) {
+    if (li) li.querySelector(".msg").textContent = err.message;
+  }
+}
+
+/* ---------- 資料模型面板 ---------- */
+function renderModels() {
+  const o = currentOption();
+  const json = v => JSON.stringify(v, null, 2);
+  const draft = {
+    status: "draft", date: state.date, timeSlotId: state.timeSlotId, partySize: state.guests,
+    optionKey: state.optionKey, tableOption: o ? o.label : null, childSeats: state.childSeats, specialRequests: readSpecials()
+  };
+  const mine = loadReceipts().map(({ token, ...rest }) => ({ ...rest, token: token ? token.slice(0, 6) + "…（已遮罩）" : "" }));
+  document.getElementById("m-reservation").textContent = `// 目前草稿（隨操作即時更新）\n${json(draft)}\n\n// 我的訂位（瀏覽器只記編號與取消憑證，完整資料在資料庫）\n${json(mine)}`;
+  document.getElementById("m-avail").textContent = lastAvailability ? json(lastAvailability) : "（尚未載入）";
+  document.getElementById("m-capacity").textContent = json(CapacityRules);
+  document.getElementById("m-table").textContent = json(TableTypes);
+  document.getElementById("m-slot").textContent = json(TimeSlots);
+  document.getElementById("m-special").textContent = json(SpecialRequests);
+}
+
+/* ---------- 手機底部列 ---------- */
+function renderMobileBar() {
+  document.getElementById("mb-step").textContent = `步驟 ${state.step}／3`;
+  document.getElementById("mb-summary").textContent = state.step === 1 && !currentOption() ? "請選擇時段與桌型" : selectionText();
+  const btn = document.getElementById("mb-btn");
+  btn.textContent = state.step === 3 ? "確認訂位" : "下一步";
+  btn.disabled = state.step === 1 && !currentOption();
+}
+function watchBookingVisible() {
+  if (!("IntersectionObserver" in window)) return;
+  const bar = document.getElementById("mobile-bar");
+  new IntersectionObserver(([entry]) => {
+    bar.classList.toggle("show", entry.isIntersecting);
+    document.body.classList.toggle("has-mobile-bar", entry.isIntersecting);
+  }, { threshold: 0.05 }).observe(document.getElementById("booking"));
+}
+
+/* ---------- 事件 ---------- */
+function bindEvents() {
+  document.getElementById("date-row").addEventListener("click", e => {
+    const b = e.target.closest("[data-date]"); if (!b || b.disabled) return;
+    state.date = b.dataset.date; changeCriteria();
+  });
+  document.querySelectorAll(".chip[data-size]").forEach(b => b.addEventListener("click", () => { state.guests = Number(b.dataset.size); changeCriteria(); }));
+  document.getElementById("size-minus").addEventListener("click", () => { state.guests = Math.max(1, state.guests - 1); changeCriteria(); });
+  document.getElementById("size-plus").addEventListener("click", () => { state.guests = Math.min(MAX_ONLINE_GUESTS, state.guests + 1); changeCriteria(); });
+  document.getElementById("slot-area").addEventListener("click", e => {
+    const b = e.target.closest("[data-slot]"); if (!b || b.disabled) return;
+    state.timeSlotId = b.dataset.slot; state.optionKey = null; renderPicker();
+  });
+  document.getElementById("table-options").addEventListener("click", e => {
+    const b = e.target.closest("[data-option]"); if (!b || b.disabled) return;
+    state.optionKey = b.dataset.option; renderPicker();
+  });
+
+  // 表單裡改人數或兒童椅：重新向後端拿名額；原本的桌型不適用就退回步驟 1
+  const resync = async msg => {
+    const before = state.optionKey;
+    avail = null;
+    await refreshAvailability();
+    if (before && state.optionKey !== before) {
+      state.optionKey = null; state.step = 1;
+      renderPicker(false);
+      alertInline(msg);
+    } else if (state.step === 2) {
+      document.getElementById("pick-recap").innerHTML = `已選擇：<strong>${escapeHTML(selectionText())}</strong>`;
+    }
+  };
+  document.getElementById("f-size").addEventListener("change", e => { state.guests = Number(e.target.value); resync(`${state.guests} 人無法使用原本的時段或桌型，請重新選擇。`); });
+  document.getElementById("f-kids").addEventListener("change", e => { state.childSeats = Number(e.target.value); resync("吧台不提供兒童椅，請改選其他桌型。"); });
+
+  document.querySelectorAll("[data-next]").forEach(b => b.addEventListener("click", () => goStep(Number(b.dataset.next))));
+  document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", () => goStep(Number(b.dataset.back))));
+  document.getElementById("mb-btn").addEventListener("click", () => {
+    if (state.step === 3) document.getElementById("booking-form").requestSubmit();
+    else goStep(state.step + 1);
+  });
+
+  const form = document.getElementById("booking-form");
+  form.addEventListener("submit", submitReservation);
+  form.addEventListener("input", e => { if (e.target.name) setErr(e.target.name, ""); if (e.target.name === "specialRequests") setErr("specialNote", ""); renderModels(); });
+  form.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && state.step < 3) { e.preventDefault(); goStep(state.step + 1); } });
+
+  document.getElementById("res-list").addEventListener("click", e => {
+    const b = e.target.closest("[data-cancel]");
+    if (b && confirm(`確定要取消訂位 ${b.dataset.cancel} 嗎？`)) cancelReservation(b.dataset.cancel);
+  });
+
+  // 每 20 秒更新一次名額（別人訂走的桌位會反映在畫面上）
+  setInterval(() => { if (!document.hidden && state.step === 1 && DATES.length) refreshAvailability(); }, 20000);
+}
+
+/* ---------- 初始化 ---------- */
+let started = false;
+async function start() {
+  try {
+    const cfg = await api("GET", "/api/config");
+    TableTypes = cfg.tableTypes; TimeSlots = cfg.timeSlots; CapacityRules = cfg.capacityRules; SpecialRequests = cfg.specialRequests;
+    RULES = cfg.rules; DATES = cfg.dates; MAX_ONLINE_GUESTS = cfg.rules.maxGuests;
+  } catch (err) {
+    document.getElementById("slot-area").innerHTML = `<div class="hint-box warn">無法載入訂位資料，請確認伺服器已啟動。</div>`;
+    return;
+  }
+  document.getElementById("f-size").innerHTML = Array.from({ length: MAX_ONLINE_GUESTS }, (_, i) => `<option value="${i + 1}">${i + 1} 人</option>`).join("");
+  renderTableCards();
+  renderSpecials();
+  // 預設日期：第一個不是公休的日子；今天如果已經很晚，後端回來後會顯示「已過時段」，改選明天
+  state.date = DATES.find(d => !d.closed)?.date;
+  await refreshAvailability();
+  if (availReady() && avail.slots.every(s => s.past) && DATES.length > 1) {
+    state.date = DATES.find((d, i) => i > 0 && !d.closed)?.date;
+    await refreshAvailability();
+  }
+  if (!started) { started = true; bindEvents(); watchBookingVisible(); }
+  syncReceipts();
+}
+document.getElementById("api-retry").addEventListener("click", start);
+start();
+
+</script>
+</body>
+</html>

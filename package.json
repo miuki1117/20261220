@@ -1,0 +1,24 @@
+{
+  "name": "restaurant-booking-supabase",
+  "version": "1.0.0",
+  "description": "簷下炭火食堂訂位網站：前端原型 + Express API + PostgreSQL（本機 PGlite / 雲端 Supabase）教學範例",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node db.js --seed",
+    "reset": "node db.js --reset",
+    "release": "node db.js --release",
+    "cloud:seed": "node --env-file=.env db.js --seed",
+    "cloud:reset": "node --env-file=.env db.js --reset"
+  },
+  "engines": {
+    "node": ">=20.6.0"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "express": "^5.1.0",
+    "pg": "^8.23.1"
+  }
+}
